@@ -8,13 +8,13 @@
 
 ## 它做什么
 
-- **关注区在对话列表上方**，压在工作区区域上，并把下面的列表整体下推，两边都能用。
+- **关注区在对话列表上方**，与工作区处于同一滚动区域，滚轮放在任一区域都能带动两块内容一起滚动。
 - **每行一个状态圆点**：绿色＝有新回复且你没看过；黄色＝这一轮结束了，在等你；蓝色闪烁＝正在运行（派出子代理、自己在等它跑完也算）；红色＝这一轮失败了。
 - **排序贴合阅读习惯**：有新回复的对话置顶，正在运行的对话置底——它暂时不需要你做什么。点某一行的圆点重新标记未读时，这一行同样会顶到未读/空闲组的第一行（正在运行的仍按原规则留在最后）。
 - **自动进入**：出现内容的新对话、重新发起的对话、刚结束一轮的对话、发出新提问的对话，都会自己进入关注区。**只有**点这一行的 X 或输入框旁的那个按钮才会离开。
 - **行操作**：点这一行直接打开；鼠标悬停时出现两个按钮——圆点用于重新标记未读（顺手把这一行顶到最上面），X 用于结束关注。不悬停时不占位，整行看上去就是「圆点＋标题」。
 - **打开即定位**：点关注区的行打开对话后，下方工作区列表会自动展开它所在的分组（包括你手动收起过的）、必要时点开「显示更多」，并滚动到那一行；不需要再自己在列表里翻找。
-- **高度跟着条数走**：有几条就铺几条，只有当它会占满整列、把工作区挤到没有时，才改为自己内部滚动。
+- **高度跟着条数走**：所有关注条目按自然高度展开；列表较长时，向下滚动同一侧栏即可到达工作区。
 
 ## 安装
 
@@ -33,15 +33,24 @@ dsh plugin add github:hongcha-dsh/dsh-watchlist
 
 > 1.0.6 起包名改为 `@hongcha-dsh/dsh-watchlist`（npm 上的 `dsh-watchlist` 是别人的包）。从旧源码装过的，先 `dsh plugin remove dsh-watchlist` 再装新的；关注列表存在浏览器本地，重装不会丢。
 
-要求：带 Web UI 的 `dsh`（用到客户端插槽 `shell.overlay`、`conversation.input.right`，以及 `uiSession` / `uiWorkspace` 服务）。开发和实际使用都在 `0.2.1-rc` 与 `0.2.2-rc` 上。
+要求：带 Web UI 的 `dsh`（用到客户端插槽 `shell.overlay`、`conversation.input.right`，以及 `uiSession` / `uiWorkspace` 服务）。共享滚动依赖 `0.2.2` 侧栏的 `data-sidebar-scrollport` 标记，当前验证版本为 `0.2.2-rc.5`。缺少该标记时关注区不会显示，`0.2.1` 的兼容策略待讨论。
 
 ## 锁住侧栏顶部
 
-关注区标题右边有个锁形按钮，默认是锁上的。锁住时，品牌、新会话、侧栏顶部那排入口（插件、自动化任务、上下文洞察、更多）和关注区都留在原处，只有工作区里的会话列表滚动；点一下解锁，就回到宿主自己那套滚动——滚轮先把顶部导航滚走，再滚列表。
+关注区标题右边有个锁形按钮，默认是锁上的。锁住时，品牌、新会话和侧栏顶部入口留在原处，关注区与工作区在下面一起滚动；点一下解锁，顶部导航也参与侧栏滚动。
 
-这一项是为了配合 `0.2.2` 的侧栏：它把「面板导航 + 工作区」放进同一个滚动视口，滚轮先把导航滚走，于是关注区赖以定位的工作区块会整体上移，浮层跟着走，和下面的内容叠在一起。锁住等于把这段改回 `0.2.1` 的高度分配——视口不再滚动，工作区块拿剩余高度，会话列表在区块内部自己滚（用 `container-type:size` 让浏览器的 `100cqh` 等于"关注区下面剩下的空间"）。
+关注区和工作区使用同一个原生滚动容器。关注列表始终完整展开，鼠标放在关注区或工作区都能滚动；条目较多时向下滚动即可到达工作区。
 
-在 `0.2.1` 及更早的宿主上这些标记不存在，锁住是空操作；换宿主版本后若侧栏结构又变，解锁即可回到原生行为。
+## 滚动回归测试
+
+使用已安装此插件的隔离 DSH Web 宿主与已有的 Playwright。设置 `DSH_TEST_URL` 为该宿主的启动 URL；若复用其他目录的 Playwright，可用 `PLAYWRIGHT_MODULE` 指向其入口文件。`DSH_TEST_BROWSER_CHANNEL=chrome` 可选择已安装的 Chrome。
+
+```sh
+node --check client.js
+node test/shared-scroll.mjs
+```
+
+脚本在全新的浏览器上下文中加载当前 checkout 的客户端源码，并注入模拟关注条目与工作区高度；宿主的安装文件、配置和现有浏览器数据保持原样。检查包含真实滚轮、0/3/6/10/50 条列表、短窗口、窄窗口、侧栏收起/展开以及锁定切换。
 
 ## 圆点是怎么判定的
 
@@ -93,14 +102,14 @@ Conversations you care about stay in one place at the top of the left sidebar, e
 
 ### What it does
 
-- **A watched area above the conversation list.** It is pinned over the sidebar's workspace region and pushes the list below it down, so both stay usable.
+- **A watched area above the conversation list.** It shares a scroll region with the workspace section: the wheel moves both sections from either area.
 - **Status dots per row.** Green: a reply arrived that you haven't opened. Yellow: the turn ended and it is waiting for you. Blue, blinking: it is running — including a conversation whose delegated subagents are still working. Red: the turn failed.
 - **Ordering that matches how you read.** A conversation with news rises to the top; conversations that are running sink to the bottom, because they need nothing from you yet. Clicking a row's dot to mark it unread lifts that row to the top of the unread/idle group too (a running row still waits at the bottom).
 - **Rows join on their own.** A new conversation with content, a re-started one, a finished turn, and a new prompt all put that conversation in the area. Leaving is explicit only: the row's X, or the composer toggle.
 - **Row actions.** Click a row to open it. Hover for two buttons: the dot marks it unread again and lifts the row to the top, the X unfollows it. Both are hidden until hover, so the row reads as a title with a dot.
 - **Opening locates the row.** Opening a followed conversation also expands its Workspace group below (even one you collapsed by hand), asks for more rows when it sits behind "show more", and scrolls that row into view, so the list below ends up on the same conversation without any manual searching.
-- **The area grows with the list.** Its height follows the number of followed conversations; it only starts scrolling when it would otherwise take the whole sidebar column.
-- **A lock on the top block.** The lock button beside the area's title keeps the brand, New Session, the panel entries and this area where they are, so only the session list scrolls. It is locked by default; unlocking restores the sidebar's own wheel hand-off. It exists because `0.2.2` puts the panel navigation and the workspace section in one scroll viewport, which walks the section — and this area's anchor — up out of the sidebar; locking gives the section the remaining height instead and lets its list scroll inside. On `0.2.1` and older hosts the markers are absent, so the lock is a no-op there.
+- **The area grows with the list.** All followed rows keep their natural height. Scroll down the shared sidebar to reach the workspace section.
+- **A lock on the navigation.** The lock button keeps the brand, New Session and panel entries in place while the watch and workspace sections scroll together below. It is locked by default; unlocking lets the navigation scroll too. Both sections use native scrolling with no separate watch-list scrollbar.
 
 ### Install
 
@@ -119,7 +128,13 @@ Then restart Harness. The Client half is served on the next page load; the Host 
 
 > From 1.0.6 the package is `@hongcha-dsh/dsh-watchlist` (the bare `dsh-watchlist` on npm belongs to someone else). If you installed from source before, run `dsh plugin remove dsh-watchlist` first — the watch list lives in browser storage, so it survives a reinstall.
 
-Requirements: a `dsh` build with the Web UI (the plugin uses the client slots `shell.overlay` and `conversation.input.right`, and the `uiSession` / `uiWorkspace` services). Developed and used against `0.2.1-rc` and `0.2.2-rc`.
+Requirements: a `dsh` build with the Web UI (the plugin uses the client slots `shell.overlay` and `conversation.input.right`, and the `uiSession` / `uiWorkspace` services). Shared scrolling depends on the `data-sidebar-scrollport` marker in the `0.2.2` sidebar and is currently verified on `0.2.2-rc.5`. The watch area is hidden when this marker is absent; compatibility with `0.2.1` is open for discussion.
+
+### Scroll regression test
+
+Use an isolated DSH Web host with this plugin installed and an existing Playwright installation. Set `DSH_TEST_URL` to its launch URL. `PLAYWRIGHT_MODULE` can point to an existing Playwright entry file; `DSH_TEST_BROWSER_CHANNEL=chrome` selects an installed Chrome. Run `node --check client.js` and `node test/shared-scroll.mjs`.
+
+The script loads the checkout source into a fresh browser context with synthetic watch entries and workspace height. Host files, configuration and existing browser data stay unchanged. Coverage includes real wheel input, 0/3/6/10/50 rows, short and narrow viewports, sidebar collapse/expand and pin toggles.
 
 ### Which conversation gets which dot
 
