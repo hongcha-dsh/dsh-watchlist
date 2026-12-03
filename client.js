@@ -486,7 +486,7 @@ window.__ModuleLoader__.load({
 `
     /* END GENERATED TAIL CSS */
 
-    /** Styles for the floating watch area and the space it reserves in the sidebar. */
+    /** Styles for the complete watch area inside the shared sidebar scroller. */
     const WATCHLIST_CSS = `
     /* The running mark's box and paint, duplicated out of tails.css so a slow or
        missing stylesheet still shows a resting tail instead of an empty gap. */
@@ -501,22 +501,24 @@ window.__ModuleLoader__.load({
     .dshwl-whale[data-status="waiting"]{color:var(--dsw-alias-state-warn-primary)}
     .dshwl-tail{display:block;width:100%;height:100%;overflow:visible}
     .dshwl-tail path{fill:currentColor;fill-rule:evenodd;stroke:none}
-    [data-slot="sidebar.workspaces"]{
-      display:flex!important;
-      flex-direction:column;
-      flex:1 1 auto;
-      min-height:0;
-      box-sizing:border-box;
-      padding-top:var(--dsh-watchlist-reserve,0px);
-      overflow:hidden;
+    /* Keep both sections in normal flow; the shared region owns scrolling. */
+    .dshwl-mount{display:none;flex:none;min-width:0}
+    [data-dshwl-shared]>.dshwl-mount{display:block}
+    [data-dshwl-shared]>[data-slot="sidebar.workspaces"]{
+      display:flex!important;flex-direction:column;flex:none;min-height:0;
     }
-    [data-slot="sidebar.workspaces"]>*{flex:1 1 auto;min-height:0}
+    [data-dshwl-shared]>[data-slot="sidebar.workspaces"]>*{
+      flex:none!important;height:auto!important;max-height:none!important;min-height:0;
+    }
+    [data-dshwl-shared] [data-sidebar-list-area]{
+      flex:none!important;overflow:visible!important;scrollbar-gutter:auto!important;
+    }
     .dshwl-panel{
-      position:fixed;z-index:60;box-sizing:border-box;display:flex;flex-direction:column;
+      position:relative;box-sizing:border-box;display:flex;flex-direction:column;flex:none;width:100%;
       padding:2px 12px 0 8px;margin:0;
       color:var(--dsw-alias-label-primary);
       font-size:14px;line-height:20px;font-weight:400;
-      pointer-events:auto;overflow:hidden;
+      pointer-events:auto;overflow:visible;
     }
     /* Header typography matches the sidebar's own section header ("工作区"). */
     .dshwl-head{
@@ -548,9 +550,9 @@ window.__ModuleLoader__.load({
       outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-alias-state-business-primary,var(--dsw-static-deepseek-500));
       outline-offset:1px;
     }
-    .dshwl-list{display:flex;flex-direction:column;gap:1px;flex:0 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden}
+    .dshwl-list{display:flex;flex-direction:column;gap:1px;flex:none;overflow:visible}
     .dshwl-row{
-      display:flex;align-items:center;gap:8px;box-sizing:border-box;min-height:30px;width:100%;
+      display:flex;align-items:center;gap:8px;box-sizing:border-box;flex:none;min-height:30px;width:100%;
       padding:5px 6px;border-radius:var(--dsw-radius-md,8px);cursor:pointer;text-align:left;
       color:var(--dsw-alias-label-primary);
       font-size:14px;line-height:20px;font-weight:400;
@@ -594,30 +596,15 @@ window.__ModuleLoader__.load({
     }
     `
 
-    /**
-     * Styles that pin the sidebar's top block, emitted only while the lock is on.
-     *
-     * The 0.2.2 sidebar hands the wheel to its own navigation first: the panel rows
-     * and the whole Workspace section slide away inside `[data-sidebar-scrollport]`
-     * before the session list moves. That walks this panel's anchor (it is placed
-     * from the section's rect) up out of the sidebar and drags the list under it,
-     * so the watch area stops being pinned. Locking keeps the viewport still and
-     * gives the section the remaining height instead: `container-type:size` on the
-     * section makes the browser's own `100cqh` resolve to the space left below this
-     * panel, and the session list scrolls inside it. The marker only exists in the
-     * expanded sidebar, so the rail layout is untouched.
-     */
+    /** Pin navigation while the complete watch/workspace region scrolls together. */
     const PINNED_CSS = `
-    [data-sidebar-scrollport]{
+    [data-sidebar-scrollport]:has([data-dshwl-shared]){
       grid-template-rows:8px max-content 2px minmax(0,1fr)!important;
-      /* clip rather than hidden: a hidden box is still scrollable by script,
-         and the sidebar's wheel hand-off writes scrollTop directly. */
       overflow:clip!important;
     }
-    [data-sidebar-scrollport]>div{min-height:0!important}
-    [data-sidebar-scrollport] [data-slot="sidebar.workspaces"]{container-type:size!important}
-    /* Nothing may read through the reserved band, so the panel paints its own fill. */
-    .dshwl-panel{background:var(--dsw-specific-sidebar-fill,var(--dsw-alias-bg-base))}
+    [data-sidebar-scrollport]>[data-dshwl-shared]{
+      min-height:0!important;overflow-x:hidden;overflow-y:auto;
+    }
     `
 
     /** Styles for the composer's follow toggle: an underlined text button beside the model. */
@@ -648,7 +635,7 @@ window.__ModuleLoader__.load({
     /** Locale namespace owned by this plugin. */
     const NS = 'dsh-watchlist'
     /** Generation marker, reported to the Host so a stale page bundle is obvious. */
-    const VERSION = 'v40'
+    const VERSION = 'v41'
     /** Storage key of the durable watch state. */
     const STORAGE_KEY = 'dsh-watchlist:v1'
     /** Host route serving failure notices this page cannot observe itself. */
@@ -659,18 +646,6 @@ window.__ModuleLoader__.load({
     const STATUS_TICK_MS = 1000
     /** Sort key for a conversation this page has never stamped. */
     const UNSEEN_ORDER = 1e15
-    /** Height of the panel header and its spacing, in pixels. */
-    const HEAD_HEIGHT = 38
-    /** Height of one row including its gap, in pixels. */
-    const ROW_HEIGHT = 31
-    /** Height of the empty-state line, in pixels. */
-    const EMPTY_HEIGHT = 24
-    /**
-     * Pixels the workspace list keeps for itself. The watch area takes everything
-     * else, so a long list still shows in full instead of scrolling at an
-     * arbitrary row count, but the sidebar never loses its own content entirely.
-     */
-    const WORKSPACE_FLOOR = 132
     /**
      * Resting outline of the Harness "thinking" whale tail, copied from the
      * shipped running indicator; the animated variant is the APNG mask below.
@@ -1390,111 +1365,74 @@ window.__ModuleLoader__.load({
         }
 
         /**
-         * The watch area pinned over the sidebar's workspace region.
+         * The complete watch area sharing the workspace region's scroll owner.
          * @returns {import('react').ReactElement | null} the panel.
          */
         function WatchPanel() {
           const model = useModel()
-          // The lock is a layout choice, not part of the row model, so it is read
-          // from the same durable store the header button writes.
           const pinned = store.get().pinned !== false
-          const [box, setBox] = React.useState(null)
+          const mountRef = React.useRef(null)
 
-          // The workspace region is the anchor: the panel starts at its top edge,
-          // spans its width, and the reserved padding below keeps the list clear.
-          // The overlay can mount before the sidebar column does, so an anchor that
-          // is not there yet is retried until it appears (or the panel unmounts).
-          React.useEffect(() => {
+          // The public workspace slot is single-occupant. Keep that occupant intact
+          // and move only our own mount immediately before its anchor. Restore the
+          // mount before React removes it, including sidebar collapse/remount.
+          React.useLayoutEffect(() => {
+            const mount = mountRef.current
+            const home = mount.parentNode
+            const next = mount.nextSibling
+            let region = null
             let frame = 0
-            let retry = 0
-            let observed = null
-            // The slot anchor itself is `display:contents`, so it has no box: the
-            // sidebar region that owns it is what can be measured. Reading the
-            // anchor only proves it exists.
-            const measure = () => {
+            // Native scrolling belongs to the common ancestor now. The shell's
+            // two-scroller hand-off still targets the old workspace-only list.
+            const onWheel = event => {
+              if (!event.ctrlKey && Math.abs(event.deltaY) >= Math.abs(event.deltaX)) {
+                event.stopPropagation()
+              }
+            }
+            const restore = () => {
+              if (region !== null) {
+                region.removeEventListener('wheel', onWheel)
+                region.removeAttribute('data-dshwl-shared')
+                region = null
+              }
+              if (mount.parentNode !== home) {
+                home.insertBefore(mount, next !== null && next.parentNode === home ? next : null)
+              }
+            }
+            const place = () => {
               frame = 0
               const anchor = document.querySelector('[data-slot="sidebar.workspaces"]')
-              const host = anchor === null ? null : anchor.parentElement
-              if (host !== observed) {
-                if (observed !== null) observer.unobserve(observed)
-                observed = host
-                if (host !== null) observer.observe(host)
-              }
-              if (host === null) {
-                if (retry === 0) retry = window.setTimeout(attempt, 250)
-                setBox(current => current === null ? current : null)
+              const viewport = anchor?.closest('[data-sidebar-scrollport]')
+              const target = viewport === null || viewport === undefined ? null : anchor.parentElement
+              if (target === null) {
+                restore()
                 return
               }
-              const rect = host.getBoundingClientRect()
-              const style = window.getComputedStyle(host)
-              const padLeft = Number.parseFloat(style.paddingLeft) || 0
-              const padRight = Number.parseFloat(style.paddingRight) || 0
-              const width = Math.max(0, rect.width - padLeft - padRight)
-              const collapsed = document.documentElement.getAttribute('data-sidebar-collapsed') === 'true'
-                || width < 140
-                || rect.height < 60
-              const next = {
-                top: Math.round(rect.top),
-                left: Math.round(rect.left + padLeft),
-                width: Math.round(width),
-                height: Math.round(rect.height),
-                collapsed,
+              if (region !== target) {
+                restore()
+                region = target
+                region.setAttribute('data-dshwl-shared', '')
+                region.addEventListener('wheel', onWheel, { passive: true })
               }
-              setBox(current => current !== null && current.top === next.top && current.left === next.left
-                && current.width === next.width && current.height === next.height
-                && current.collapsed === next.collapsed ? current : next)
-            }
-            const attempt = () => {
-              retry = 0
-              measure()
+              if (mount.parentNode !== region || mount.nextSibling !== anchor) {
+                region.insertBefore(mount, anchor)
+              }
             }
             const schedule = () => {
-              if (frame !== 0) return
-              frame = window.requestAnimationFrame(measure)
+              if (frame === 0) frame = window.requestAnimationFrame(place)
             }
-            const observer = new ResizeObserver(schedule)
-            const mutations = new MutationObserver(schedule)
-            mutations.observe(document.documentElement, {
-              attributes: true,
-              attributeFilter: ['data-sidebar-collapsed', 'data-platform', 'data-ds-dark-theme'],
+            const observer = new MutationObserver(schedule)
+            observer.observe(document.body, { childList: true, subtree: true })
+            observer.observe(document.documentElement, {
+              attributes: true, attributeFilter: ['data-sidebar-collapsed'],
             })
-            const shellChanges = new MutationObserver(schedule)
-            shellChanges.observe(document.body, { childList: true })
-            observer.observe(document.documentElement)
-            window.addEventListener('resize', schedule)
-            document.addEventListener('scroll', schedule, true)
-            schedule()
+            place()
             return () => {
-              if (frame !== 0) window.cancelAnimationFrame(frame)
-              if (retry !== 0) window.clearTimeout(retry)
               observer.disconnect()
-              mutations.disconnect()
-              shellChanges.disconnect()
-              window.removeEventListener('resize', schedule)
-              document.removeEventListener('scroll', schedule, true)
+              if (frame !== 0) window.cancelAnimationFrame(frame)
+              restore()
             }
           }, [])
-
-          const visible = box === null || box.collapsed ? 0 : model.entries.length
-          // Every watched conversation is shown; the area grows with the count.
-          // Only when the rows would leave the workspace list unusable does the
-          // panel stop growing and its own list scroll, so the sidebar below keeps
-          // a floor of `WORKSPACE_FLOOR` pixels.
-          const reserve = React.useMemo(() => {
-            if (box === null || box.collapsed) return 0
-            const body = visible === 0 ? EMPTY_HEIGHT : visible * ROW_HEIGHT + 2
-            const needed = HEAD_HEIGHT + body + 4
-            const room = box.height > 0 ? box.height - WORKSPACE_FLOOR : needed
-            return Math.min(needed, Math.max(HEAD_HEIGHT + EMPTY_HEIGHT + 4, room))
-          }, [box, visible])
-
-          React.useEffect(() => {
-            if (box === null || box.collapsed) return
-            document.documentElement.style.setProperty('--dsh-watchlist-reserve', `${reserve}px`)
-            return () => { document.documentElement.style.setProperty('--dsh-watchlist-reserve', '0px') }
-          }, [box, reserve])
-
-          if (box === null || box.collapsed) return null
 
           /**
            * The mark for one status: its decoded tail motion, the same motion
@@ -1591,7 +1529,7 @@ window.__ModuleLoader__.load({
               strokeLinecap: 'round',
             })))))
 
-          return h(React.Fragment, null,
+          return h('div', { ref: mountRef, className: 'dshwl-mount' },
             h('style', { key: 'css' }, WATCHLIST_CSS),
             h('style', { key: 'whale' }, WHALE_MODE === 'morph'
               ? TAIL_CSS
@@ -1599,12 +1537,6 @@ window.__ModuleLoader__.load({
             h('div', {
               key: 'panel',
               className: 'dshwl-panel',
-              style: {
-                top: `${box.top}px`,
-                left: `${box.left}px`,
-                width: `${box.width}px`,
-                height: `${reserve}px`,
-              },
             }, [
               h('div', { className: 'dshwl-head', key: 'head' },
                 h('span', { className: 'dshwl-head-title' }, t('panel.title')),
@@ -1651,20 +1583,12 @@ window.__ModuleLoader__.load({
           )
         }
 
-        /**
-         * Emit the lock stylesheet while the sidebar top block is pinned.
-         *
-         * This rides its own `shell.overlay` seat instead of the panel's, because
-         * the panel unmounts whenever the sidebar reports an unusable box; tying the
-         * layout to that measurement would drop the override, change the measured
-         * box, and bring the override back — a loop on short windows.
-         * @returns {import('react').ReactElement | null} the style element, or nothing while unlocked.
-         */
+        /** Keep navigation fixed while the complete shared section scrolls. */
         function PinnedStyles() {
           React.useSyncExternalStore(revision.subscribe, revision.get, revision.get)
-          return store.get().pinned !== false
-            ? h('style', { 'data-dshwl-pinned': '' }, PINNED_CSS)
-            : null
+          // Keep the overlay sibling stable while the panel's own mount is in the sidebar.
+          return h('style', { 'data-dshwl-pinned': '' },
+            store.get().pinned !== false ? PINNED_CSS : '')
         }
 
         /**
