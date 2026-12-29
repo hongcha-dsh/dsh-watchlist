@@ -648,7 +648,7 @@ window.__ModuleLoader__.load({
     /** Locale namespace owned by this plugin. */
     const NS = 'dsh-watchlist'
     /** Generation marker, reported to the Host so a stale page bundle is obvious. */
-    const VERSION = 'v40'
+    const VERSION = 'v42'
     /** Storage key of the durable watch state. */
     const STORAGE_KEY = 'dsh-watchlist:v1'
     /** Host route serving failure notices this page cannot observe itself. */
@@ -708,6 +708,7 @@ window.__ModuleLoader__.load({
     const zh = {
       'panel.title': '关注区',
       'panel.empty': '还没有关注的对话',
+      'panel.menuHint': '右键或按 Shift+F10 打开会话菜单',
       'panel.unfollow': '取消关注',
       'panel.markUnread': '标记未读',
       'panel.unread': '未读',
@@ -726,6 +727,7 @@ window.__ModuleLoader__.load({
     const en = {
       'panel.title': 'Watchlist',
       'panel.empty': 'No watched conversations yet',
+      'panel.menuHint': 'Right-click or press Shift+F10 for the conversation menu',
       'panel.unfollow': 'Unwatch',
       'panel.markUnread': 'Mark unread',
       'panel.unread': 'Unread',
@@ -832,9 +834,12 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'sessions', 'uiWorkspace', 'locale'],
       apply(ctx) {
-        /** Status map published by `uiSession`, read lazily because that service may arrive later. */
+        /** Status map published by `uiSession.sessionStatus`, read lazily because that service may arrive later. */
         const EMPTY_STATUSES = new Map()
-        const statusSource = () => ctx.get('uiSession')?.sessionStatus
+        // Read the fully-qualified service key without depending on an inject
+        // declaration; reading `uiSession.sessionStatus` as a property triggers
+        // Cordis's "without inject" access error in DSH 0.3.0-rc.3.
+        const statusSource = () => ctx.get('uiSession.sessionStatus')
         ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'dsh-watchlist: dictionaries')
         const t = ctx.locale.bind(NS)
         const store = createStore(readState())
@@ -1058,6 +1063,10 @@ window.__ModuleLoader__.load({
             reconcile()
             touch()
           })
+          const disposeRemoved = ctx.get('remote')?.$on?.('api-session/removed', sessionId => {
+            titles.delete(sessionId)
+            if (store.get().ids.includes(sessionId)) unfollow(sessionId)
+          })
           const disposeWatch = store.subscribe(touch)
           const disposeFailures = failureStore.subscribe(touch)
           noteTitles()
@@ -1067,6 +1076,7 @@ window.__ModuleLoader__.load({
           queueMicrotask(reconcile)
           return () => {
             disposeRows()
+            disposeRemoved?.()
             disposeStatus()
             disposeWatch()
             disposeFailures()
@@ -1265,6 +1275,7 @@ window.__ModuleLoader__.load({
               return current
             }
             const order = { ...current.order }
+            for (const id of gone) delete order[id]
             // Stamps only grow: two replies inside the same millisecond keep a
             // stable order, and a conversation that is followed again can never
             // sink below one that was already there.
@@ -1393,7 +1404,8 @@ window.__ModuleLoader__.load({
          * The watch area pinned over the sidebar's workspace region.
          * @returns {import('react').ReactElement | null} the panel.
          */
-        function WatchPanel() {
+        function WatchPanel({ useContextMenu } = {}) {
+          const menu = useContextMenu?.()
           const model = useModel()
           // The lock is a layout choice, not part of the row model, so it is read
           // from the same durable store the header button writes.
@@ -1537,25 +1549,44 @@ window.__ModuleLoader__.load({
                   fill: 'none',
                 }, h('path', { d: WHALE_REST_PATH, stroke: 'currentColor', strokeWidth: 1 })))
 
+          // Use the same session target as the workspace sidebar. The menu provider
+          // owns confirmation and deletion. Only a confirmed removal changes the list.
+          const rowProps = (entry) => {
+            const open = () => {
+              markRead(entry.id)
+              openSession(entry.id)
+            }
+            const handlers = {
+              tabIndex: 0,
+              onKeyDown: event => {
+                if (event.target !== event.currentTarget) return
+                if (event.key !== 'Enter' && event.key !== ' ') return
+                event.preventDefault()
+                open()
+              },
+            }
+            const title = entry.children > 0
+              ? `${entry.title} · ${t(STATUS_KEY[entry.status])} (${entry.children} ${t('panel.subagents')})`
+              : `${entry.title} · ${t(STATUS_KEY[entry.status])}`
+            const row = rowsOf()[entry.id]
+            if (!menu || !row || row.blank === true) return { title, onClick: open, ...handlers }
+            return {
+              title: `${title}\n${t('panel.menuHint')}`,
+              'aria-keyshortcuts': 'Shift+F10',
+              onClick: open,
+              ...menu.getTriggerProps({
+                kind: 'session',
+                value: { sessionId: entry.id, displayTitle: entry.title },
+              }, handlers),
+            }
+          }
+
           const rows = model.entries.map(entry => h('div', {
             key: entry.id,
             className: 'dshwl-row',
             role: 'button',
-            tabIndex: 0,
-            title: entry.children > 0
-              ? `${entry.title} · ${t(STATUS_KEY[entry.status])} (${entry.children} ${t('panel.subagents')})`
-              : `${entry.title} · ${t(STATUS_KEY[entry.status])}`,
             'aria-current': entry.open ? 'page' : undefined,
-            onClick: () => {
-              markRead(entry.id)
-              openSession(entry.id)
-            },
-            onKeyDown: event => {
-              if (event.key !== 'Enter' && event.key !== ' ') return
-              event.preventDefault()
-              markRead(entry.id)
-              openSession(entry.id)
-            },
+            ...rowProps(entry),
           },
           h('span', { className: 'dshwl-mark', 'aria-hidden': 'true' },
             STATUS_MOTION[entry.status] === undefined
@@ -1578,6 +1609,7 @@ window.__ModuleLoader__.load({
           h('button', {
             type: 'button',
             className: 'dshwl-unfollow',
+            title: t('panel.unfollow'),
             'aria-label': `${t('panel.unfollow')}: ${entry.title}`,
             onClick: event => {
               event.stopPropagation()

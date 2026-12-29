@@ -11,7 +11,8 @@
 - **关注区在对话列表上方**，压在工作区区域上，并把下面的列表整体下推，两边都能用。
 - **每行一个状态圆点**：绿色＝有新回复且你没看过；黄色＝这一轮结束了，在等你；蓝色闪烁＝正在运行（派出子代理、自己在等它跑完也算）；红色＝这一轮失败了。
 - **排序贴合阅读习惯**：有新回复的对话置顶，正在运行的对话置底——它暂时不需要你做什么。点某一行的圆点重新标记未读时，这一行同样会顶到未读/空闲组的第一行（正在运行的仍按原规则留在最后）。
-- **自动进入**：出现内容的新对话、重新发起的对话、刚结束一轮的对话、发出新提问的对话，都会自己进入关注区。**只有**点这一行的 X 或输入框旁的那个按钮才会离开。
+- **自动进入**：出现内容的新对话、重新发起的对话、刚结束一轮的对话、发出新提问的对话，都会自己进入关注区。点这一行的 X 或输入框旁的按钮可以取消关注，保留对话。
+- **删除对话**：右键点关注区的一条对话，或聚焦该行后按 `Shift+F10`，选择「删除会话」并确认。此操作会永久删除该会话、子代理及相关记录。关注区复用 DSH 工作区的会话菜单，删除选项由 [Archive Manager](https://github.com/MichengAI/dsh-archive-manager) 提供，需要启用该插件并使用支持会话右键菜单的 DSH 版本。
 - **行操作**：点这一行直接打开；鼠标悬停时出现两个按钮——圆点用于重新标记未读（顺手把这一行顶到最上面），X 用于结束关注。不悬停时不占位，整行看上去就是「圆点＋标题」。
 - **打开即定位**：点关注区的行打开对话后，下方工作区列表会自动展开它所在的分组（包括你手动收起过的）、必要时点开「显示更多」，并滚动到那一行；不需要再自己在列表里翻找。
 - **高度跟着条数走**：有几条就铺几条，只有当它会占满整列、把工作区挤到没有时，才改为自己内部滚动。
@@ -96,7 +97,8 @@ Conversations you care about stay in one place at the top of the left sidebar, e
 - **A watched area above the conversation list.** It is pinned over the sidebar's workspace region and pushes the list below it down, so both stay usable.
 - **Status dots per row.** Green: a reply arrived that you haven't opened. Yellow: the turn ended and it is waiting for you. Blue, blinking: it is running — including a conversation whose delegated subagents are still working. Red: the turn failed.
 - **Ordering that matches how you read.** A conversation with news rises to the top; conversations that are running sink to the bottom, because they need nothing from you yet. Clicking a row's dot to mark it unread lifts that row to the top of the unread/idle group too (a running row still waits at the bottom).
-- **Rows join on their own.** A new conversation with content, a re-started one, a finished turn, and a new prompt all put that conversation in the area. Leaving is explicit only: the row's X, or the composer toggle.
+- **Rows join on their own.** A new conversation with content, a re-started one, a finished turn, and a new prompt all put that conversation in the area. Use the row's X or the composer toggle to unwatch it and keep the conversation.
+- **Delete a conversation.** Right-click a row or focus it and press `Shift+F10`. Choose the delete action and confirm to permanently delete the conversation, its subagents and their records. The watchlist uses the DSH workspace session menu. The delete action requires a DSH version with that menu and [Archive Manager](https://github.com/MichengAI/dsh-archive-manager) enabled.
 - **Row actions.** Click a row to open it. Hover for two buttons: the dot marks it unread again and lifts the row to the top, the X unfollows it. Both are hidden until hover, so the row reads as a title with a dot.
 - **Opening locates the row.** Opening a followed conversation also expands its Workspace group below (even one you collapsed by hand), asks for more rows when it sits behind "show more", and scrolls that row into view, so the list below ends up on the same conversation without any manual searching.
 - **The area grows with the list.** Its height follows the number of followed conversations; it only starts scrolling when it would otherwise take the whole sidebar column.
